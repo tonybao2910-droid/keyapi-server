@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: keyapi
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT --timeout 60 app:app
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: KEYAPI_SECRET
+        sync: false
+      - key: KEYAPI_CLIENT_SECRET
+        sync: false
