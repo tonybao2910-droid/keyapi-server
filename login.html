@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyAPI — Đăng nhập</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1020;color:#e6edf7;display:grid;place-items:center;min-height:100vh}
+.card{width:min(360px,92vw);background:#141b31;border:1px solid #24304d;border-radius:16px;padding:26px}
+h1{margin:0 0 4px;font-size:19px}
+p{margin:0 0 18px;color:#8ea0bf;font-size:13px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #2b3a5c;background:#0e1526;color:#e6edf7;font-size:15px}
+button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:10px;background:#3b82f6;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+#e{margin-top:12px;color:#f87171;font-size:13px;min-height:18px}
+</style></head><body>
+<div class="card">
+  <h1>🔐 KeyAPI Admin</h1><p>Nhập mật khẩu quản trị để tiếp tục</p>
+  <input id="p" type="password" placeholder="Mật khẩu" autofocus>
+  <button onclick="go()">Đăng nhập</button>
+  <div id="e"></div>
+</div>
+<script>
+async function go(){
+  const r = await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({password:document.getElementById('p').value})});
+  if(r.ok){location.href='/admin';}else{document.getElementById('e').textContent='Sai mật khẩu';}
+}
+document.getElementById('p').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
+</script></body></html>
