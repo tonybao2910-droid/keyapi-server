@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyAPI — Quản trị</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1020;color:#e6edf7;padding:16px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:#8ea0bf;font-size:13px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:18px}
+.stat{background:#141b31;border:1px solid #24304d;border-radius:12px;padding:12px}
+.stat b{display:block;font-size:22px}
+.stat span{color:#8ea0bf;font-size:12px}
+.panel{background:#141b31;border:1px solid #24304d;border-radius:14px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{font-size:12px;color:#8ea0bf;display:block;margin-bottom:4px}
+input,select{background:#0e1526;border:1px solid #2b3a5c;color:#e6edf7;border-radius:9px;padding:10px;font-size:14px;width:120px}
+input.wide{width:100%}
+button{background:#3b82f6;color:#fff;border:0;border-radius:9px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer}
+button.gh{background:#22304e}button.rd{background:#b91c1c}button.gn{background:#15803d}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #1e2947}
+th{color:#8ea0bf;font-weight:600;font-size:12px}
+code{background:#0e1526;padding:2px 6px;border-radius:6px;font-size:12px}
+.badge{padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.active{background:#0d3b1f;color:#4ade80}.expired{background:#3b2a0d;color:#fbbf24}
+.revoked{background:#3b0d0d;color:#f87171}
+#out{margin-top:12px;background:#0e1526;border:1px dashed #2b3a5c;border-radius:10px;padding:12px;white-space:pre-wrap;font-size:13px;display:none;max-height:240px;overflow:auto}
+.mini{font-size:12px;color:#8ea0bf}
+</style></head><body><div class="wrap">
+<h1>🔑 KeyAPI — Quản trị</h1>
+<div class="sub">Cấp key · gắn UDID · thu hồi · xem vi phạm </div>
+
+<div class="stats" id="stats"></div>
+
+<div class="panel">
+  <div class="row">
+    <div><label>Số lượng</label><input id="cnt" type="number" value="1" min="1" max="200"></div>
+    <div><label>Số ngày</label><input id="days" type="number" value="30" min="1"></div>
+    <div><label>Thiết bị / key</label><input id="mdev" type="number" value="1" min="1" max="20"></div>
+    <div style="flex:1;min-width:180px"><label>Ghi chú</label><input id="note" class="wide" placeholder="tên khách / nguồn..."></div>
+    <button onclick="gen()">Tạo key</button>
+  </div>
+  <div id="out"></div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <div style="flex:1;min-width:200px"><label>Tìm key / ghi chú</label><input id="q" class="wide" placeholder="TK-... hoặc ghi chú"></div>
+    <button class="gh" onclick="load()">Tìm</button>
+    <button class="gh" onclick="location.href='/admin/logout'">Đăng xuất</button>
+  </div>
+  <table><thead><tr>
+    <th>Key</th><th>Trạng thái</th><th>Còn</th><th>Dùng</th><th>Thiết bị</th><th></th>
+  </tr></thead><tbody id="tb"></tbody></table>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=t=>new Date(t*1000).toLocaleString('vi-VN');
+async function api(u,opt){const r=await fetch(u,opt||{});return await r.json();}
+function jpost(u,b){return api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});}
+
+async function stats(){
+  const d=await api('/admin/api/stats');
+  $('stats').innerHTML=[['Tổng key',d.total],['Đang hiệu lực',d.active],['Hết hạn',d.expired],
+    ['Thu hồi',d.revoked],['Thiết bị',d.devices],['Lượt kích hoạt',d.activations]]
+    .map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+}
+async function load(){
+  const d=await api('/admin/api/keys?q='+encodeURIComponent($('q').value));
+  $('tb').innerHTML=(d.keys||[]).map(k=>`<tr>
+    <td><code>${k.key}</code><div class="mini">${k.note||''}</div></td>
+    <td><span class="badge ${k.status}">${k.status}</span></td>
+    <td>${k.days_left}d</td><td>${k.uses}</td>
+    <td>${k.devices.length}/${k.max_devices}${k.devices.map(x=>`<div class="mini">${x.udid_preview}</div>`).join('')}</td>
+    <td>
+      <button class="gh" onclick="ext(${k.id})">+30d</button>
+      <button class="gn" onclick="reset(${k.id})">Reset</button>
+      <button class="rd" onclick="rev(${k.id},${k.status==='revoked'?0:1})">${k.status==='revoked'?'Mở':'Thu hồi'}</button>
+    </td></tr>`).join('');
+  stats();
+}
+async function gen(){
+  const d=await jpost('/admin/api/gen',{count:+$('cnt').value,days:+$('days').value,
+    max_devices:+$('mdev').value,note:$('note').value});
+  if(!d.ok){alert(d.error);return;}
+  const o=$('out');o.style.display='block';o.textContent=d.keys.join('\n');
+  navigator.clipboard&&navigator.clipboard.writeText(d.keys.join('\n'));
+  load();
+}
+async function rev(id,v){await jpost(`/admin/api/key/${id}/revoke`,{revoked:!!v});load();}
+async function reset(id){await jpost(`/admin/api/key/${id}/reset`);load();}
+async function ext(id){await jpost(`/admin/api/key/${id}/extend`,{days:30});load();}
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')load();});
+load();
+</script></div></body></html>
