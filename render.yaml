@@ -1,14 +1,22 @@
 services:
   - type: web
-    name: keyapi
+    name: keyapi-server
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT --timeout 60 app:app
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
     envVars:
+      # Render sẽ hỏi giá trị này lúc tạo Blueprint (mật khẩu vào /admin)
       - key: ADMIN_PASSWORD
         sync: false
+      # Render tự sinh chuỗi random để ký token HMAC-SHA256
       - key: KEYAPI_SECRET
-        sync: false
-      - key: KEYAPI_CLIENT_SECRET
-        sync: false
+        generateValue: true
+      # URL HTTPS công khai — iOS dùng để cài profile lấy UDID thật
+      - key: KEYAPI_BASE_URL
+        value: https://keyapi-server.onrender.com
+      # Chữ ký cổng key trong app (phải khớp với IPAuthon)
+      - key: GATE_SIG
+        value: 494E1F3B25A643DE
